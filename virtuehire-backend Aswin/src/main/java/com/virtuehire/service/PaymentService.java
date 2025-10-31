@@ -187,4 +187,12 @@ public class PaymentService {
         stats.put("failedPayments", paymentRepository.countByStatus(PaymentStatus.FAILED));
         return stats;
     }
+
+    public List<Payment> getAllPayments() {
+        return paymentRepository.findAll();
+    }
+
+    public Payment getPaymentById(Long id) {
+        return paymentRepository.findById(id).orElse(null);
+    }
 }

@@ -46,11 +46,9 @@ public class HrService {
 
     /**
      * Check if HR can view candidate details based on their plan
-     * @param hr The HR entity
-     * @return true if HR can view, false otherwise
      */
     public boolean canViewCandidateDetails(Hr hr) {
-        if (hr == null) {
+        if (hr == null || !hr.getVerified()) {
             return false;
         }
 
@@ -77,7 +75,6 @@ public class HrService {
 
     /**
      * Consume one view from HR's plan
-     * @param hr The HR entity
      */
     public void consumeView(Hr hr) {
         if (hr == null) {
@@ -104,8 +101,6 @@ public class HrService {
 
     /**
      * Get a user-friendly plan display name
-     * @param hr The HR entity
-     * @return Formatted plan name with details
      */
     public String getPlanDisplayName(Hr hr) {
         if (hr == null || hr.getPlanType() == null) {
@@ -127,6 +122,21 @@ public class HrService {
                 return "Single Candidate Plan (" + singleViews + " view remaining)";
             default:
                 return "Unknown Plan";
+        }
+    }
+
+    /**
+     * Get verification status message for HR
+     */
+    public String getVerificationStatusMessage(Hr hr) {
+        if (hr == null) {
+            return "HR not found";
+        }
+
+        if (hr.getVerified()) {
+            return "✓ Account Verified - You can access all features";
+        } else {
+            return "⏳ Waiting for Admin Approval - Please wait while we verify your account";
         }
     }
 }

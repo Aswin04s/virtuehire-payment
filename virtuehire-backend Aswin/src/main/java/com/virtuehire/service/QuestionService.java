@@ -19,12 +19,11 @@ public class QuestionService {
         this.questionRepository = questionRepository;
     }
 
-    // Get questions for a specific level
+    // Your existing methods...
     public List<Question> getQuestionsByLevel(int level) {
         return questionRepository.findByLevel(level);
     }
 
-    // Evaluate answers and calculate score as percentage
     public Map<String, Object> evaluateWithScore(int level, Map<String, String> answers) {
         List<Question> questions = getQuestionsByLevel(level);
         int correctCount = 0;
@@ -49,5 +48,23 @@ public class QuestionService {
         result.put("passed", passed);
 
         return result;
+    }
+
+    // ===== NEW METHODS FOR ADMIN QUESTION MANAGEMENT =====
+
+    public List<Question> getAllQuestionsFromRepository() {
+        return questionRepository.findAll();
+    }
+
+    public Question saveQuestionViaRepository(Question question) {
+        return questionRepository.save(question);
+    }
+
+    public Question getQuestionByIdFromRepository(Long id) {
+        return questionRepository.findById(id).orElse(null);
+    }
+
+    public void deleteQuestionViaRepository(Long id) {
+        questionRepository.deleteById(id);
     }
 }

@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -43,7 +44,7 @@ public class HrController {
     // Process HR registration
     @PostMapping("/register")
     public String registerHr(@ModelAttribute Hr hr,
-                             @RequestParam("idProof") MultipartFile idProofFile,
+                             @RequestParam(value = "idProof", required = false) MultipartFile idProofFile,
                              Model model) {
 
         // Validate password match
@@ -58,23 +59,26 @@ public class HrController {
             return "hr-form";
         }
 
-        // Handle ID proof upload
-        if (!idProofFile.isEmpty()) {
-            try {
-                String uploadsDir = "uploads/";
-                File directory = new File(uploadsDir);
-                if (!directory.exists()) {
-                    directory.mkdirs();
-                }
+        // Handle ID proof upload - make it required but handle the validation manually
+        if (idProofFile == null || idProofFile.isEmpty()) {
+            model.addAttribute("error", "ID proof is required for verification!");
+            return "hr-form";
+        }
 
-                String fileName = System.currentTimeMillis() + "_" + idProofFile.getOriginalFilename();
-                Path path = Paths.get(uploadsDir + fileName);
-                Files.write(path, idProofFile.getBytes());
-                hr.setIdProofPath(uploadsDir + fileName);
-            } catch (IOException e) {
-                model.addAttribute("error", "Failed to upload ID proof!");
-                return "hr-form";
+        try {
+            String uploadsDir = "C:/Users/aswin/Desktop/Virtue Hire/virtuehire-payment/virtuehire-backend Aswin/uploads/";
+            File directory = new File(uploadsDir);
+            if (!directory.exists()) {
+                directory.mkdirs();
             }
+
+            String fileName = System.currentTimeMillis() + "_" + idProofFile.getOriginalFilename();
+            Path path = Paths.get(uploadsDir + fileName);
+            Files.write(path, idProofFile.getBytes());
+            hr.setIdProofPath(fileName); // Store just the filename, not full path
+        } catch (IOException e) {
+            model.addAttribute("error", "Failed to upload ID proof: " + e.getMessage());
+            return "hr-form";
         }
 
         hrService.save(hr);
@@ -102,8 +106,9 @@ public class HrController {
             return "hr-login";
         }
 
+        // Check verification status
         if (!hr.getVerified()) {
-            model.addAttribute("error", "Your account is not verified yet!");
+            model.addAttribute("error", "Your account is not verified yet! Please wait for admin approval.");
             return "hr-login";
         }
 
@@ -142,7 +147,7 @@ public class HrController {
         return "candidate-list";
     }
 
-    // ===== NEW METHOD: View Candidate Details (replaces requestDetails) =====
+    // View Candidate Details (redirects to payment if no plan)
     @GetMapping("/viewCandidateDetails/{candidateId}")
     public String viewCandidateDetails(@PathVariable Long candidateId,
                                        HttpSession session,
@@ -193,6 +198,11 @@ public class HrController {
             return ResponseEntity.badRequest().build();
         }
 
+        // Check if HR has access
+        if (!hrService.canViewCandidateDetails(hr)) {
+            return ResponseEntity.badRequest().build();
+        }
+
         Candidate candidate = candidateService.findById(candidateId).orElse(null);
         if (candidate == null || candidate.getResumePath() == null) {
             return ResponseEntity.notFound().build();
@@ -203,6 +213,9 @@ public class HrController {
             Resource resource = new UrlResource(filePath.toUri());
 
             if (resource.exists() && resource.isReadable()) {
+                // Consume one view for resume download
+                hrService.consumeView(hr);
+
                 return ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_DISPOSITION,
                                 "attachment; filename=\"" + resource.getFilename() + "\"")
@@ -215,7 +228,7 @@ public class HrController {
         }
     }
 
-    // Simplified search/filter candidates
+    // Search/filter candidates
     @GetMapping("/searchCandidates")
     public String searchCandidates(
             @RequestParam(required = false) String skills,
@@ -243,12 +256,37 @@ public class HrController {
         return "candidate-list";
     }
 
-
-
     // Logout
     @GetMapping("/logout")
     public String logout(HttpSession session) {
         session.invalidate();
         return "redirect:/hrs/login";
+    }
+
+    @GetMapping("/file/{filename:.+}")
+    @ResponseBody
+    public ResponseEntity<Resource> serveFile(@PathVariable String filename) {
+        try {
+            String uploadsDir = "C:/Users/aswin/Desktop/Virtue Hire/virtuehire-payment/virtuehire-backend Aswin/uploads/";
+            Path filePath = Paths.get(uploadsDir).resolve(filename).normalize();
+            Resource resource = new UrlResource(filePath.toUri());
+
+            if (resource.exists() && resource.isReadable()) {
+                // Determine content type
+                String contentType = Files.probeContentType(filePath);
+                if (contentType == null) {
+                    contentType = "application/octet-stream";
+                }
+
+                return ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(contentType)) // FIXED: Using MediaType class
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                        .body(resource);
+            } else {
+                return ResponseEntity.notFound().build();
+            }
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
     }
 }

@@ -14,12 +14,16 @@ public class VirtueHireApplication implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-       
+
         registry.addResourceHandler("/**")
                 .addResourceLocations("classpath:/static/");
 
-       
+        // Serve uploaded files
         registry.addResourceHandler("/uploads/**")
-                .addResourceLocations("C:\\Users\\aswin\\Downloads\\virtuehire-backend\\virtuehire-backend Divyadarshini\\uploads");
+                .addResourceLocations("file:C:/Users/aswin/Desktop/Virtue Hire/virtuehire-payment/virtuehire-backend Aswin/uploads/");
+
+        // Serve HR files
+        registry.addResourceHandler("/hrs/file/**")
+                .addResourceLocations("file:C:/Users/aswin/Desktop/Virtue Hire/virtuehire-payment/virtuehire-backend Aswin/uploads/");
     }
 }
